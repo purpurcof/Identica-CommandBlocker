@@ -4,11 +4,12 @@ import me.purpurcof.identica.addon.commandblocker.config.CommandBlockerConfig;
 import me.whereareiam.configura.Config;
 import me.whereareiam.configura.Configura;
 import me.whereareiam.configura.type.Format;
+import me.whereareiam.anvil.api.process.ProcessFiles;
 import me.whereareiam.identica.model.config.Messages;
 import me.whereareiam.identica.provider.credential.config.CredentialMessages;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -22,14 +23,14 @@ public final class IdenticaMessages {
 	/** Read as the plugins read it. */
 	private static final Configura CONFIGURA = Config.builder().format(Format.YAML).module(new DateTimePatternModule()).build();
 
-	private final Path plugins;
+	private final ProcessFiles files;
 	private final Map<String, Object> documents = new ConcurrentHashMap<>();
 
 	/**
-	 * @param plugins the proxy's {@code plugins} directory
+	 * @param files the proxy's workspace files
 	 */
-	IdenticaMessages(Path plugins) {
-		this.plugins = plugins;
+	IdenticaMessages(ProcessFiles files) {
+		this.files = files;
 	}
 
 	/**
@@ -56,11 +57,14 @@ public final class IdenticaMessages {
 
 	private <T> T read(String file, Class<T> type) {
 		return type.cast(documents.computeIfAbsent(file, ignored -> {
-			Path path = plugins.resolve(file);
-			if (!Files.isRegularFile(path))
-				throw new IllegalStateException("The proxy generated no " + file);
+			String content;
+			try {
+				content = files.read("plugins/" + file);
+			} catch (IOException missing) {
+				throw new IllegalStateException("The proxy generated no " + file, missing);
+			}
 
-			return CONFIGURA.read(path, type);
+			return CONFIGURA.read(content.getBytes(StandardCharsets.UTF_8), type);
 		}));
 	}
 }

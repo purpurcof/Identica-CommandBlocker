@@ -9,6 +9,7 @@ import me.whereareiam.anvil.capability.messages.Messages;
 import me.whereareiam.anvil.capability.players.PlayerWatch;
 import me.whereareiam.anvil.capability.players.Players;
 import me.whereareiam.anvil.capability.session.Session;
+import me.whereareiam.anvil.player.api.model.text.Text;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -54,7 +55,7 @@ public final class Journey {
 		this.players = runningProxy.capability(Players.class);
 		this.playersWatch = players.watch();
 		this.proxy = runningProxy.console().watchFromStart();
-		this.configured = new IdenticaMessages(runningProxy.workDirectory().resolve("plugins"));
+		this.configured = new IdenticaMessages(runningProxy.files());
 	}
 
 	/**
@@ -169,7 +170,7 @@ public final class Journey {
 	 * Returns the messages received since the previous expectation, without consuming them.
 	 */
 	private List<String> unread() {
-		return List.copyOf(messagesWatch.unread());
+		return messagesWatch.unread().stream().map(Text::plain).toList();
 	}
 
 	/**
