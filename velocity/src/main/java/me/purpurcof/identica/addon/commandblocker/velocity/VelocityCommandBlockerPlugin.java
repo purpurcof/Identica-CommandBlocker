@@ -36,11 +36,21 @@ import java.nio.file.Path;
 )
 public class VelocityCommandBlockerPlugin {
 
+    /**
+     * Velocity runs the handlers with the highest value first, and {@code PostOrder.LAST} is this value. The
+     * blocker has to come after every other handler: one that ran later could allow or forward the command again.
+     */
+    private static final short LAST = Short.MIN_VALUE + 1;
+
     private final Logger logger;
     private final EventManager eventManager;
     private final Path dataDirectory;
     private final FastStatsVelocity fastStats;
     private volatile FastStatsContext context;
+
+    private volatile IdenticaAPI identica;
+    private volatile DefaultCommandDefinitionCollector definitionCollector;
+    private volatile DefaultAuthenticationHoldService heldConnections;
 
     @Inject
     public VelocityCommandBlockerPlugin(
@@ -70,14 +80,20 @@ public class VelocityCommandBlockerPlugin {
         try {
             config = new CommandBlockerConfiguration(dataDirectory, identica.getConfigura());
         } catch (LinkageError | RuntimeException e) {
-            logger.error("Could not set up the settings through Identica's Configura; the command blocker will NOT work. This addon must be able to see Identica's Configura classes.", e);
-            return;
+            // Stopping here would leave every command unblocked, so carry on with the built-in defaults
+            logger.error("Could not set up the settings through Identica's Configura; the command blocker runs with its built-in "
+                    + "defaults, which allow no commands beyond Identica's own, and the settings file is ignored. This addon must be "
+                    + "able to see Identica's Configura classes.", e);
+            config = CommandBlockerConfiguration.builtInDefaults();
         }
 
+        this.identica = identica;
         DefaultCommandDefinitionCollector definitionCollector = new DefaultCommandDefinitionCollector(config, identica.getCommandService());
+        this.definitionCollector = definitionCollector;
         identica.getEventManager().register(definitionCollector);
 
         DefaultAuthenticationHoldService heldConnections = new DefaultAuthenticationHoldService();
+        this.heldConnections = heldConnections;
         identica.getEventManager().register(heldConnections);
 
         DefaultCommandFilterService filterService = new DefaultCommandFilterService(
@@ -85,11 +101,11 @@ public class VelocityCommandBlockerPlugin {
 
         CommandBlockerListener commandBlocker = new CommandBlockerListener(
                 filterService, identica.getIdentityService(), config);
-        eventManager.register(this, CommandExecuteEvent.class, (short) 1, commandBlocker::onEvent);
+        eventManager.register(this, CommandExecuteEvent.class, LAST, commandBlocker::onEvent);
 
         TabCompleteFilterListener tabFilter = new TabCompleteFilterListener(
                 filterService, definitionCollector);
-        eventManager.register(this, PlayerAvailableCommandsEvent.class, (short) 1, tabFilter::onEvent);
+        eventManager.register(this, PlayerAvailableCommandsEvent.class, LAST, tabFilter::onEvent);
 
         logger.info("Identica-CommandBlocker initialized");
     }
@@ -101,5 +117,28 @@ public class VelocityCommandBlockerPlugin {
         if (current != null) current.shutdown();
 
         logger.info("Identica-CommandBlocker shutting down");
+
+        IdenticaAPI api = identica;
+        DefaultCommandDefinitionCollector collector = definitionCollector;
+        DefaultAuthenticationHoldService holds = heldConnections;
+        identica = null;
+        definitionCollector = null;
+        heldConnections = null;
+        if (api == null) return;
+
+        if (collector != null) {
+            try {
+                api.getEventManager().unregister(collector);
+            } catch (RuntimeException e) {
+                logger.warn("Failed to unregister the command definition collector", e);
+            }
+        }
+        if (holds != null) {
+            try {
+                api.getEventManager().unregister(holds);
+            } catch (RuntimeException e) {
+                logger.warn("Failed to unregister the authentication hold service", e);
+            }
+        }
     }
 }

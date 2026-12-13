@@ -55,4 +55,16 @@ class AliasNormalizerTest {
         assertFalse(AliasNormalizer.matchesAllowed(Set.of("login"), ""));
         assertFalse(AliasNormalizer.matchesAllowed(null, "login"));
     }
+
+    @DisplayName("Whitespace in front of the text is trimmed, whitespace behind the slash is kept and stops the match")
+    @Test
+    void whitespaceHandling() {
+        Set<String> allowed = Set.of("login");
+
+        assertEquals("login x", AliasNormalizer.normalize("  login x"));
+        assertTrue(AliasNormalizer.matchesAllowed(allowed, AliasNormalizer.normalize("  login x")));
+
+        assertEquals(" login x", AliasNormalizer.normalize("/ login x"));
+        assertFalse(AliasNormalizer.matchesAllowed(allowed, AliasNormalizer.normalize("/ login x")));
+    }
 }
