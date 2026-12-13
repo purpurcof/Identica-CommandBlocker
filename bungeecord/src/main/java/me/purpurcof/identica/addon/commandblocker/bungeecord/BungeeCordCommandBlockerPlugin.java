@@ -2,6 +2,7 @@ package me.purpurcof.identica.addon.commandblocker.bungeecord;
 
 import me.purpurcof.identica.addon.commandblocker.collector.DefaultCommandDefinitionCollector;
 import me.purpurcof.identica.addon.commandblocker.config.CommandBlockerConfiguration;
+import me.purpurcof.identica.addon.commandblocker.service.DefaultAuthenticationHoldService;
 import me.purpurcof.identica.addon.commandblocker.service.DefaultCommandFilterService;
 import me.purpurcof.identica.addon.commandblocker.bungeecord.listener.CommandBlockerListener;
 import me.purpurcof.identica.addon.commandblocker.bungeecord.listener.TabCompleteFilterListener;
@@ -29,7 +30,11 @@ public class BungeeCordCommandBlockerPlugin extends Plugin {
         DefaultCommandDefinitionCollector definitionCollector = new DefaultCommandDefinitionCollector(config, identica.getCommandService());
         identica.getEventManager().register(definitionCollector);
 
-        DefaultCommandFilterService filterService = new DefaultCommandFilterService(identica.getPendingScenarioService(), definitionCollector);
+        DefaultAuthenticationHoldService heldConnections = new DefaultAuthenticationHoldService();
+        identica.getEventManager().register(heldConnections);
+
+        DefaultCommandFilterService filterService = new DefaultCommandFilterService(
+                identica.getPendingScenarioService(), heldConnections, definitionCollector);
 
         CommandBlockerListener commandBlocker = new CommandBlockerListener(
                 filterService, identica.getIdentityService(), config);

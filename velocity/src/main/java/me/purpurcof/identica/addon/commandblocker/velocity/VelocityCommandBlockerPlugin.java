@@ -12,6 +12,7 @@ import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import me.purpurcof.identica.addon.commandblocker.collector.DefaultCommandDefinitionCollector;
 import me.purpurcof.identica.addon.commandblocker.config.CommandBlockerConfiguration;
+import me.purpurcof.identica.addon.commandblocker.service.DefaultAuthenticationHoldService;
 import me.purpurcof.identica.addon.commandblocker.service.DefaultCommandFilterService;
 import me.purpurcof.identica.addon.commandblocker.velocity.listener.CommandBlockerListener;
 import me.purpurcof.identica.addon.commandblocker.velocity.listener.TabCompleteFilterListener;
@@ -64,7 +65,11 @@ public class VelocityCommandBlockerPlugin {
         DefaultCommandDefinitionCollector definitionCollector = new DefaultCommandDefinitionCollector(config, identica.getCommandService());
         identica.getEventManager().register(definitionCollector);
 
-        DefaultCommandFilterService filterService = new DefaultCommandFilterService(identica.getPendingScenarioService(), definitionCollector);
+        DefaultAuthenticationHoldService heldConnections = new DefaultAuthenticationHoldService();
+        identica.getEventManager().register(heldConnections);
+
+        DefaultCommandFilterService filterService = new DefaultCommandFilterService(
+                identica.getPendingScenarioService(), heldConnections, definitionCollector);
 
         CommandBlockerListener commandBlocker = new CommandBlockerListener(
                 filterService, identica.getIdentityService(), config);
