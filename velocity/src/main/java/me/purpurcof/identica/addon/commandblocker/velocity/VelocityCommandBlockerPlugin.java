@@ -9,6 +9,7 @@ import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.plugin.Dependency;
 import com.velocitypowered.api.plugin.Plugin;
+import com.velocitypowered.api.plugin.PluginManager;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import dev.faststats.FastStatsContext;
 import dev.faststats.Metrics;
@@ -31,7 +32,8 @@ import java.nio.file.Path;
         description = "Blocks commands during authentication",
         authors = {"purpurcof"},
         dependencies = {
-                @Dependency(id = "identica")
+                @Dependency(id = "identica"),
+                @Dependency(id = "packetevents", optional = true)
         }
 )
 public class VelocityCommandBlockerPlugin {
@@ -44,6 +46,7 @@ public class VelocityCommandBlockerPlugin {
 
     private final Logger logger;
     private final EventManager eventManager;
+    private final PluginManager pluginManager;
     private final Path dataDirectory;
     private final FastStatsVelocity fastStats;
     private volatile FastStatsContext context;
@@ -51,16 +54,20 @@ public class VelocityCommandBlockerPlugin {
     private volatile IdenticaAPI identica;
     private volatile DefaultCommandDefinitionCollector definitionCollector;
     private volatile DefaultAuthenticationHoldService heldConnections;
+    private volatile DefaultCommandFilterService filterService;
+    private volatile Object tabCompleteHandle;
 
     @Inject
     public VelocityCommandBlockerPlugin(
             Logger logger,
             @DataDirectory Path dataDirectory,
             EventManager eventManager,
+            PluginManager pluginManager,
             FastStatsVelocity fastStats
     ) {
         this.logger = logger;
         this.eventManager = eventManager;
+        this.pluginManager = pluginManager;
         this.dataDirectory = dataDirectory;
         this.fastStats = fastStats;
     }
@@ -72,6 +79,7 @@ public class VelocityCommandBlockerPlugin {
                 .build();
         context.ready();
 
+        installTabCompleteFilter();
         IdenticaAPI.whenReady(this::enable);
     }
 
@@ -98,6 +106,7 @@ public class VelocityCommandBlockerPlugin {
 
         DefaultCommandFilterService filterService = new DefaultCommandFilterService(
                 identica.getPendingScenarioService(), heldConnections, definitionCollector);
+        this.filterService = filterService;
 
         CommandBlockerListener commandBlocker = new CommandBlockerListener(
                 filterService, identica.getIdentityService(), config);
@@ -118,12 +127,24 @@ public class VelocityCommandBlockerPlugin {
 
         logger.info("Identica-CommandBlocker shutting down");
 
+        Object handle = tabCompleteHandle;
         IdenticaAPI api = identica;
         DefaultCommandDefinitionCollector collector = definitionCollector;
         DefaultAuthenticationHoldService holds = heldConnections;
+        tabCompleteHandle = null;
         identica = null;
         definitionCollector = null;
+        filterService = null;
         heldConnections = null;
+
+        if (handle != null) {
+            try {
+                PacketEventsHook.uninstall(handle);
+            } catch (RuntimeException e) {
+                logger.warn("Failed to unregister the tab-complete filter", e);
+            }
+        }
+
         if (api == null) return;
 
         if (collector != null) {
@@ -140,5 +161,37 @@ public class VelocityCommandBlockerPlugin {
                 logger.warn("Failed to unregister the authentication hold service", e);
             }
         }
+    }
+
+    /**
+     * Registers the packet-level filter that stops blocked players from asking the backend for suggestions.
+     *
+     * <p>PacketEvents is optional: without it the plugin still blocks commands, but tab-complete requests of players
+     * who are still authenticating cannot be filtered on Velocity, because its own event only covers clients on
+     * 1.12.2 and below.</p>
+     */
+    private void installTabCompleteFilter() {
+        if (!pluginManager.isLoaded("packetevents")) {
+            logger.warn("PacketEvents is not installed, so tab-complete requests of players who are still authenticating "
+                    + "cannot be filtered on Velocity: the backend can answer them with suggestions such as the names of "
+                    + "online players. Install PacketEvents to close this gap.");
+            return;
+        }
+
+        try {
+            tabCompleteHandle = PacketEventsHook.install(this::getFilterService, this::getDefinitionCollector);
+            logger.info("Tab-complete filter registered through PacketEvents");
+        } catch (LinkageError | RuntimeException e) {
+            logger.warn("PacketEvents is installed, but the tab-complete filter could not be registered; suggestions may "
+                    + "reach players who are still authenticating", e);
+        }
+    }
+
+    private DefaultCommandFilterService getFilterService() {
+        return filterService;
+    }
+
+    private DefaultCommandDefinitionCollector getDefinitionCollector() {
+        return definitionCollector;
     }
 }
