@@ -1,5 +1,6 @@
 package me.purpurcof.identica.addon.commandblocker.bungeecord;
 
+import dev.faststats.ErrorTracker;
 import dev.faststats.FastStatsContext;
 import dev.faststats.Metrics;
 import dev.faststats.bungee.FastStatsBungee;
@@ -17,6 +18,7 @@ import java.util.logging.Level;
 public class BungeeCordCommandBlockerPlugin extends Plugin {
 
     private volatile FastStatsContext context;
+    private volatile ErrorTracker errorTracker;
     private volatile IdenticaAPI identica;
     private volatile DefaultCommandDefinitionCollector definitionCollector;
     private volatile DefaultAuthenticationHoldService heldConnections;
@@ -24,9 +26,12 @@ public class BungeeCordCommandBlockerPlugin extends Plugin {
 
     @Override
     public void onEnable() {
+        ErrorTracker tracker = ErrorTracker.contextAware();
         context = FastStatsBungee.builder(this)
                 .metrics(Metrics.Factory::create)
+                .errorTrackerService(tracker)
                 .build();
+        errorTracker = tracker;
         context.ready();
 
         // a plugin reload enables this plugin again, in the same JVM
@@ -74,8 +79,12 @@ public class BungeeCordCommandBlockerPlugin extends Plugin {
     @Override
     public void onDisable() {
         FastStatsContext current = context;
+        ErrorTracker tracker = errorTracker;
         context = null;
+        errorTracker = null;
         if (current != null) current.shutdown();
+        // the tracker replaces the JVM's uncaught exception handler, so it has to be detached again
+        if (tracker != null) tracker.detachErrorContext();
 
         getLogger().info("Identica-CommandBlocker shutting down");
         stopped = true;
