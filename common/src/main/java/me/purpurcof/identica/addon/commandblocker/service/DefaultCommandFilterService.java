@@ -7,6 +7,7 @@ import me.whereareiam.identica.identity.actor.Identity;
 import me.whereareiam.identica.pipeline.PendingScenarioService;
 import me.whereareiam.keystone.Actor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -14,6 +15,7 @@ import java.util.UUID;
 public class DefaultCommandFilterService implements CommandFilterService {
 
     private final PendingScenarioService pendingScenarios;
+    private final AuthenticationHoldService heldConnections;
     private final CommandDefinitionCollector definitionCollector;
 
     @Override
@@ -37,9 +39,14 @@ public class DefaultCommandFilterService implements CommandFilterService {
     }
 
     @Override
-    public boolean isBlocked(@NotNull UUID connectionUniqueId) {
+    public boolean isBlocked(@Nullable UUID connectionUniqueId) {
         // a connection without a UUID is not one Identica follows
-        return connectionUniqueId != null && pendingScenarios.isPending(connectionUniqueId);
+        if (connectionUniqueId == null) return false;
+
+        // Identica drops the pending scenario before routing the player to their server, so the
+        // hold service keeps the connection blocked until the transfer is reached.
+        return pendingScenarios.isPending(connectionUniqueId)
+                || heldConnections.isHeld(connectionUniqueId);
     }
 
     private boolean isAllowedCommand(String commandLine) {
