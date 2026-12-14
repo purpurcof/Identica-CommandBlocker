@@ -11,6 +11,7 @@ import com.velocitypowered.api.plugin.Dependency;
 import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.plugin.PluginManager;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
+import dev.faststats.ErrorTracker;
 import dev.faststats.FastStatsContext;
 import dev.faststats.Metrics;
 import dev.faststats.velocity.FastStatsVelocity;
@@ -50,6 +51,7 @@ public class VelocityCommandBlockerPlugin {
     private final Path dataDirectory;
     private final FastStatsVelocity fastStats;
     private volatile FastStatsContext context;
+    private volatile ErrorTracker errorTracker;
 
     private volatile IdenticaAPI identica;
     private volatile DefaultCommandDefinitionCollector definitionCollector;
@@ -74,9 +76,12 @@ public class VelocityCommandBlockerPlugin {
 
     @Subscribe
     public void onProxyInitialize(ProxyInitializeEvent event) {
+        ErrorTracker tracker = ErrorTracker.contextAware();
         context = fastStats.builder()
                 .metrics(Metrics.Factory::create)
+                .errorTrackerService(tracker)
                 .build();
+        errorTracker = tracker;
         context.ready();
 
         installTabCompleteFilter();
@@ -122,8 +127,12 @@ public class VelocityCommandBlockerPlugin {
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
         FastStatsContext current = context;
+        ErrorTracker tracker = errorTracker;
         context = null;
+        errorTracker = null;
         if (current != null) current.shutdown();
+        // the tracker replaces the JVM's uncaught exception handler, so it has to be detached again
+        if (tracker != null) tracker.detachErrorContext();
 
         logger.info("Identica-CommandBlocker shutting down");
 
