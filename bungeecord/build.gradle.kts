@@ -5,6 +5,7 @@ plugins {
 dependencies {
     compileOnly(libs.bungeecord)
     compileOnly(libs.configura)
+    implementation(libs.faststats.bungeecord)
 
     testImplementation(libs.bungeecord)
     testImplementation(libs.configura)

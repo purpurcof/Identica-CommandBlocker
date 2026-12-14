@@ -72,6 +72,8 @@ jobs:
 
       - name: Build project
         uses: ./.github/actions/gradle-build
+        env:
+          FASTSTATS_TOKEN: ${{ secrets.FASTSTATS_TOKEN }}
         with:
           gradle-command: ./gradlew --no-daemon test :velocity:shadowJar :bungeecord:shadowJar
 

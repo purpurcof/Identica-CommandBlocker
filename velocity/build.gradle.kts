@@ -6,6 +6,7 @@ dependencies {
     compileOnly(libs.velocity)
     annotationProcessor(libs.velocity)
     compileOnly(libs.configura)
+    implementation(libs.faststats.velocity)
 
     testImplementation(libs.velocity)
     testImplementation(libs.configura)
