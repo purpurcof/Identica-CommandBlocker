@@ -7,6 +7,10 @@ public final class AliasNormalizer {
 
     private AliasNormalizer() {}
 
+    /**
+     * Trims the text, removes one leading slash and lower-cases it. The slash is removed after the trimming, so
+     * whitespace <em>behind</em> the slash ({@code "/ login"}) is kept and the result no longer matches an entry.
+     */
     public static String normalize(String alias) {
         if (alias == null) return "";
         String s = alias.trim();
@@ -25,7 +29,7 @@ public final class AliasNormalizer {
      * <p>An entry allows the command line when it equals it or equals any leading run of whole words of it:
      * {@code login} allows {@code login hunter2}, {@code 2fa status} allows {@code 2fa status} and
      * {@code 2fa status all}, but not {@code 2fa disable}. Anything that does not match is not allowed, which
-     * includes lines with unusual leading whitespace.
+     * includes lines that start with whitespace once the slash is removed (see {@link #normalize}).
      */
     public static boolean matchesAllowed(Set<String> allowed, String normalizedLine) {
         if (allowed == null || allowed.isEmpty() || normalizedLine == null || normalizedLine.isEmpty()) return false;

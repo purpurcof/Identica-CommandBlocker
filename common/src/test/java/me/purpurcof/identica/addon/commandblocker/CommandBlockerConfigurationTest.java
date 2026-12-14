@@ -12,8 +12,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -66,5 +66,32 @@ class CommandBlockerConfigurationTest {
         config.reload();
 
         assertEquals(List.of("rules"), config.getAllowedCommands());
+    }
+
+    @DisplayName("A settings file that cannot be read does not stop the blocker; it falls back to the defaults")
+    @Test
+    void fallsBackWhenTheFileIsBroken() throws IOException {
+        create();
+        Files.writeString(settingsFile(), "{{{ not: [valid\n\t- : ::");
+
+        CommandBlockerConfiguration config = assertDoesNotThrow(this::create);
+
+        assertTrue(config.getAllowedCommands().isEmpty());
+        assertNotNull(config.getPrefix());
+        assertNotNull(config.getBlockedMessage());
+    }
+
+    @DisplayName("The built-in defaults need no file and allow nothing beyond Identica's own commands")
+    @Test
+    void builtInDefaultsNeedNoFile() {
+        CommandBlockerConfiguration config = CommandBlockerConfiguration.builtInDefaults();
+
+        assertTrue(config.getAllowedCommands().isEmpty());
+        assertNotNull(config.getPrefix());
+        assertNotNull(config.getBlockedMessage());
+
+        config.reload();
+
+        assertNotNull(config.getBlockedMessage());
     }
 }

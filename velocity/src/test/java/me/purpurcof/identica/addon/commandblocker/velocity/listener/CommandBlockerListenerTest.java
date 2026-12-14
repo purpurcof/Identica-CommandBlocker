@@ -6,6 +6,7 @@ import com.velocitypowered.api.proxy.Player;
 import me.purpurcof.identica.addon.commandblocker.config.CommandBlockerConfiguration;
 import me.purpurcof.identica.addon.commandblocker.service.CommandFilterService;
 import me.whereareiam.identica.identity.IdentityService;
+import net.kyori.adventure.text.Component;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -41,6 +42,12 @@ class CommandBlockerListenerTest {
         CommandExecuteEvent event = mock(CommandExecuteEvent.class);
         when(event.getCommandSource()).thenReturn(source);
         when(event.getCommand()).thenReturn(command);
+        return event;
+    }
+
+    private CommandExecuteEvent event(CommandSource source, String command, CommandExecuteEvent.SignedState state) {
+        CommandExecuteEvent event = event(source, command);
+        when(event.getInvocationInfo()).thenReturn(new CommandExecuteEvent.InvocationInfo(state, CommandExecuteEvent.Source.PLAYER));
         return event;
     }
 
@@ -119,5 +126,73 @@ class CommandBlockerListenerTest {
         listener.onEvent(event);
 
         assertDenied(event);
+    }
+
+    @DisplayName("Disconnects the player with a reason when the denied command carries signed arguments")
+    @Test
+    void disconnectsOnSignedCommands() {
+        when(filter.isBlocked(playerId)).thenReturn(true);
+        when(filter.isAllowed(playerId, "say hi")).thenReturn(false);
+        CommandExecuteEvent event = event(player, "say hi", CommandExecuteEvent.SignedState.SIGNED_WITH_ARGS);
+
+        listener.onEvent(event);
+
+        // Velocity disconnects the player on its own when such a command is denied; this only makes the reason readable
+        assertDenied(event);
+        verify(player).disconnect(any(Component.class));
+    }
+
+    @DisplayName("Does not disconnect for signed commands without signed arguments")
+    @Test
+    void doesNotDisconnectWithoutSignedArguments() {
+        when(filter.isBlocked(playerId)).thenReturn(true);
+        when(filter.isAllowed(playerId, "say hi")).thenReturn(false);
+        CommandExecuteEvent event = event(player, "say hi", CommandExecuteEvent.SignedState.SIGNED_WITHOUT_ARGS);
+
+        listener.onEvent(event);
+
+        assertDenied(event);
+        verify(player, never()).disconnect(any(Component.class));
+    }
+
+    @DisplayName("Leaves a command alone that another handler already denied")
+    @Test
+    void ignoresCommandsThatAreAlreadyDenied() {
+        CommandExecuteEvent event = event(player, "tp");
+        when(event.getResult()).thenReturn(CommandExecuteEvent.CommandResult.denied());
+
+        listener.onEvent(event);
+
+        verify(event, never()).setResult(any());
+        verify(filter, never()).isBlocked(any());
+    }
+
+    @DisplayName("Judges the command another handler rewrote it to, not what the player typed")
+    @Test
+    void judgesTheRewrittenCommand() {
+        when(filter.isBlocked(playerId)).thenReturn(true);
+        when(filter.isAllowed(playerId, "tp")).thenReturn(false);
+        CommandExecuteEvent event = event(player, "login x");
+        when(event.getResult()).thenReturn(CommandExecuteEvent.CommandResult.command("tp"));
+
+        listener.onEvent(event);
+
+        assertDenied(event);
+    }
+
+    @DisplayName("Does not let another handler forward a blocked command to the backend")
+    @Test
+    void deniesForwardedCommands() {
+        when(filter.isBlocked(playerId)).thenReturn(true);
+        when(filter.isAllowed(playerId, "tp")).thenReturn(false);
+        CommandExecuteEvent event = event(player, "tp");
+        when(event.getResult()).thenReturn(CommandExecuteEvent.CommandResult.forwardToServer());
+
+        listener.onEvent(event);
+
+        ArgumentCaptor<CommandExecuteEvent.CommandResult> result = ArgumentCaptor.forClass(CommandExecuteEvent.CommandResult.class);
+        verify(event).setResult(result.capture());
+        assertFalse(result.getValue().isAllowed());
+        assertFalse(result.getValue().isForwardToServer());
     }
 }
