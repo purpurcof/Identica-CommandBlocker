@@ -10,7 +10,9 @@ import me.whereareiam.identica.event.routing.intent.RoutingIntentStartedEvent;
 import me.whereareiam.identica.event.routing.intent.RoutingIntentUpdatedEvent;
 import me.whereareiam.identica.event.scenario.ScenarioRequiredEvent;
 import me.whereareiam.identica.event.scenario.ScenarioResolvedEvent;
+import me.whereareiam.identica.model.pipeline.ScenarioTransitionItem;
 import me.whereareiam.identica.model.routing.RoutingIntent;
+import me.whereareiam.identica.pipeline.ScenarioContext;
 import me.whereareiam.identica.type.ScenarioResolution;
 import me.whereareiam.identica.type.pipeline.PipelineStatus;
 import me.whereareiam.identica.type.routing.reason.RoutingClearReason;
@@ -35,6 +37,8 @@ public class DefaultAuthenticationHoldService implements AuthenticationHoldServi
         RESOLVED,
         /** The post-login pipeline finished; its completion routing plan is about to be applied. */
         COMPLETION_ROUTING,
+        /** The completed pipeline hands the connection to another scenario; routing must not release it. */
+        TRANSITIONING,
         /** The completion routing to the post-login server is under way. */
         TRANSFERRING
     }
@@ -65,13 +69,17 @@ public class DefaultAuthenticationHoldService implements AuthenticationHoldServi
     public void onPipelineAttemptFinished(PipelineAttemptFinishedEvent event) {
         // Only a complete pipeline is followed by a completion routing plan. A step NO_TARGET
         // before this point belongs to step routing and must not free the connection.
-        if (event.getResult() == null
-                || event.getResult().getStatus() != PipelineStatus.COMPLETE
-                || event.getContext() == null
-                || event.getContext().getConnectionUniqueId() == null) return;
+        if (event.getResult() == null || event.getResult().getStatus() != PipelineStatus.COMPLETE) return;
 
-        stages.computeIfPresent(event.getContext().getConnectionUniqueId(), (id, stage) ->
-                stage == Stage.TRANSFERRING ? stage : Stage.COMPLETION_ROUTING);
+        ScenarioContext context = event.getContext();
+        if (context == null || context.getConnectionUniqueId() == null) return;
+
+        // A complete pipeline that starts another scenario is not the end of the login flow. Its
+        // completion routing must not release the connection before the next scenario runs.
+        Stage next = transitionsToAnotherPipeline(event)
+                ? Stage.TRANSITIONING
+                : Stage.COMPLETION_ROUTING;
+        stages.computeIfPresent(context.getConnectionUniqueId(), (id, stage) -> next);
     }
 
     @IdenticEvent
@@ -87,7 +95,8 @@ public class DefaultAuthenticationHoldService implements AuthenticationHoldServi
     @IdenticEvent
     public void onCompletionRoutingReached(CompletionRoutingReachedEvent event) {
         // the player made it to the server they play on: the login flow is really over
-        stages.remove(event.getIntent().getConnectionUniqueId());
+        stages.computeIfPresent(event.getIntent().getConnectionUniqueId(), (id, stage) ->
+                releasesOnCompletionReached(stage) ? null : stage);
     }
 
     @IdenticEvent
@@ -101,8 +110,21 @@ public class DefaultAuthenticationHoldService implements AuthenticationHoldServi
                 releases(stage, reason, intent) ? null : stage);
     }
 
+    private boolean transitionsToAnotherPipeline(PipelineAttemptFinishedEvent event) {
+        ScenarioTransitionItem transition = event.getContext().getTransition();
+        return transition != null && transition.getTargetPipeline() != event.getPipelineType();
+    }
+
+    private boolean releasesOnCompletionReached(Stage stage) {
+        return stage != Stage.AUTHENTICATING && stage != Stage.TRANSITIONING;
+    }
+
     private boolean releases(Stage stage, RoutingClearReason reason, RoutingIntent intent) {
         if (reason == RoutingClearReason.DISCONNECT) return true;
+
+        // A connection that is still authenticating, or that is about to run another scenario,
+        // only leaves through a disconnect or identity detach.
+        if (stage == Stage.AUTHENTICATING || stage == Stage.TRANSITIONING) return false;
 
         // A completion plan with no destination has nothing left to wait for. A NO_TARGET from a
         // step plan must not free a connection, even once its scenario has resolved.
@@ -124,7 +146,7 @@ public class DefaultAuthenticationHoldService implements AuthenticationHoldServi
 
         // computeIfPresent keeps a connection that already reached its destination released, since
         // the started and reached events may reach this listener in either order.
-        stages.computeIfPresent(intent.getConnectionUniqueId(),
-                (id, stage) -> Stage.TRANSFERRING);
+        stages.computeIfPresent(intent.getConnectionUniqueId(), (id, stage) ->
+                stage == Stage.TRANSITIONING ? stage : Stage.TRANSFERRING);
     }
 }

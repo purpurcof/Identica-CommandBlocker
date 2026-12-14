@@ -10,9 +10,11 @@ import me.whereareiam.identica.event.routing.intent.RoutingIntentUpdatedEvent;
 import me.whereareiam.identica.event.scenario.ScenarioRequiredEvent;
 import me.whereareiam.identica.event.scenario.ScenarioResolvedEvent;
 import me.whereareiam.identica.model.pipeline.PipelineResult;
+import me.whereareiam.identica.model.pipeline.ScenarioTransitionItem;
 import me.whereareiam.identica.model.routing.RoutingIntent;
 import me.whereareiam.identica.pipeline.ScenarioContext;
 import me.whereareiam.identica.type.ScenarioResolution;
+import me.whereareiam.identica.type.pipeline.PipelineStatus;
 import me.whereareiam.identica.type.pipeline.PipelineType;
 import me.whereareiam.identica.type.routing.reason.RoutingClearReason;
 import me.whereareiam.identica.type.routing.reason.RoutingReason;
@@ -61,10 +63,28 @@ class DefaultAuthenticationHoldServiceTest {
     }
 
     private void finishPipeline() {
+        finishPipeline(PipelineStatus.COMPLETE);
+    }
+
+    private void finishPipeline(PipelineStatus status) {
+        finishPipeline(status, PipelineType.AUTHENTICATION, null);
+    }
+
+    private void finishPipeline(PipelineStatus status, PipelineType pipelineType, ScenarioTransitionItem transition) {
         ScenarioContext context = mock(ScenarioContext.class);
         when(context.getConnectionUniqueId()).thenReturn(connectionId);
+        when(context.getTransition()).thenReturn(transition);
         holdService.onPipelineAttemptFinished(new PipelineAttemptFinishedEvent(
-                context, PipelineType.AUTHENTICATION, PipelineResult.complete()));
+                context, pipelineType, new PipelineResult(null, status, null)));
+    }
+
+    private ScenarioTransitionItem transition(PipelineType targetPipeline) {
+        return ScenarioTransitionItem.builder()
+                .targetPipeline(targetPipeline)
+                .mode(ScenarioTransitionItem.TransitionMode.RESTART)
+                .journeyPolicy(ScenarioTransitionItem.JourneyPolicy.RUN_NORMAL)
+                .providerPolicy(ScenarioTransitionItem.ProviderPolicy.PRESERVE)
+                .build();
     }
 
     private void clearRouting(RoutingClearReason reason) {
@@ -182,6 +202,52 @@ class DefaultAuthenticationHoldServiceTest {
         assertFalse(holdService.isHeld(connectionId));
     }
 
+    @DisplayName("Releases a seamless login without a resolved scenario when there is no destination")
+    @Test
+    void releasesSeamlessLoginWithoutResolvedScenario() {
+        requireScenario();
+        finishPipeline();
+
+        clearRouting(RoutingClearReason.NO_TARGET);
+
+        assertFalse(holdService.isHeld(connectionId));
+    }
+
+    @DisplayName("Releases a complete non-authentication pipeline without a post-login destination")
+    @Test
+    void releasesCompleteNonAuthenticationPipeline() {
+        requireScenario();
+        finishPipeline(PipelineStatus.COMPLETE, PipelineType.REGISTRATION, null);
+
+        clearRouting(RoutingClearReason.NO_TARGET);
+
+        assertFalse(holdService.isHeld(connectionId));
+    }
+
+    @DisplayName("Keeps holding when a waiting pipeline finishes")
+    @Test
+    void keepsHoldingWhenWaitingPipelineFinishes() {
+        requireScenario();
+        resolveScenario(ScenarioResolution.COMPLETED);
+        finishPipeline(PipelineStatus.WAITING);
+
+        clearRouting(RoutingClearReason.NO_TARGET);
+
+        assertTrue(holdService.isHeld(connectionId));
+    }
+
+    @DisplayName("Keeps holding when a failed pipeline finishes")
+    @Test
+    void keepsHoldingWhenFailedPipelineFinishes() {
+        requireScenario();
+        resolveScenario(ScenarioResolution.COMPLETED);
+        finishPipeline(PipelineStatus.FAILED);
+
+        clearRouting(RoutingClearReason.NO_TARGET);
+
+        assertTrue(holdService.isHeld(connectionId));
+    }
+
     @DisplayName("Keeps holding when a step has no server while the player still authenticates")
     @Test
     void keepsHoldingWhenStepHasNoDestination() {
@@ -227,6 +293,91 @@ class DefaultAuthenticationHoldServiceTest {
         clearRouting(RoutingClearReason.NO_TARGET);
 
         assertTrue(holdService.isHeld(connectionId));
+    }
+
+    @DisplayName("Keeps holding when a pipeline hands the connection to another scenario")
+    @Test
+    void keepsHoldingWhenTransitioningToAnotherPipeline() {
+        requireScenario();
+        resolveScenario(ScenarioResolution.COMPLETED);
+        finishPipeline(PipelineStatus.COMPLETE, PipelineType.AUTHENTICATION,
+                transition(PipelineType.REGISTRATION));
+
+        clearRouting(RoutingClearReason.NO_TARGET);
+
+        assertTrue(holdService.isHeld(connectionId));
+    }
+
+    @DisplayName("Keeps holding when completion routing starts before the next scenario")
+    @Test
+    void keepsHoldingWhenCompletionTransferStartsDuringTransition() {
+        requireScenario();
+        resolveScenario(ScenarioResolution.COMPLETED);
+        finishPipeline(PipelineStatus.COMPLETE, PipelineType.AUTHENTICATION,
+                transition(PipelineType.REGISTRATION));
+        startRouting(intent(RoutingReason.COMPLETION));
+
+        clearRouting(RoutingClearReason.NO_TARGET);
+
+        assertTrue(holdService.isHeld(connectionId));
+    }
+
+    @DisplayName("Keeps holding when completion routing is reached before the next scenario")
+    @Test
+    void keepsHoldingWhenCompletionRoutingReachedDuringTransition() {
+        requireScenario();
+        resolveScenario(ScenarioResolution.COMPLETED);
+        finishPipeline(PipelineStatus.COMPLETE, PipelineType.AUTHENTICATION,
+                transition(PipelineType.REGISTRATION));
+
+        holdService.onCompletionRoutingReached(new CompletionRoutingReachedEvent(
+                intent(RoutingReason.COMPLETION), "lobby"));
+
+        assertTrue(holdService.isHeld(connectionId));
+    }
+
+    @DisplayName("Keeps holding when a completion intent is cleared as reached during a transition")
+    @Test
+    void keepsHoldingWhenCompletionIntentClearedAsReachedDuringTransition() {
+        requireScenario();
+        resolveScenario(ScenarioResolution.COMPLETED);
+        finishPipeline(PipelineStatus.COMPLETE, PipelineType.AUTHENTICATION,
+                transition(PipelineType.REGISTRATION));
+
+        clearRouting(RoutingClearReason.REACHED, intent(RoutingReason.COMPLETION));
+
+        assertTrue(holdService.isHeld(connectionId));
+    }
+
+    @DisplayName("Releases after the transitioned scenario completes and reaches its server")
+    @Test
+    void releasesAfterTransitionedScenarioCompletes() {
+        requireScenario();
+        resolveScenario(ScenarioResolution.COMPLETED);
+        finishPipeline(PipelineStatus.COMPLETE, PipelineType.AUTHENTICATION,
+                transition(PipelineType.REGISTRATION));
+
+        requireScenario();
+        resolveScenario(ScenarioResolution.COMPLETED);
+        finishPipeline(PipelineStatus.COMPLETE, PipelineType.REGISTRATION, null);
+
+        holdService.onCompletionRoutingReached(new CompletionRoutingReachedEvent(
+                intent(RoutingReason.COMPLETION), "lobby"));
+
+        assertFalse(holdService.isHeld(connectionId));
+    }
+
+    @DisplayName("Releases when the pipeline transitions to itself and has no destination")
+    @Test
+    void releasesWhenTransitionTargetsTheSamePipeline() {
+        requireScenario();
+        resolveScenario(ScenarioResolution.COMPLETED);
+        finishPipeline(PipelineStatus.COMPLETE, PipelineType.AUTHENTICATION,
+                transition(PipelineType.AUTHENTICATION));
+
+        clearRouting(RoutingClearReason.NO_TARGET);
+
+        assertFalse(holdService.isHeld(connectionId));
     }
 
     @DisplayName("Releases a connection when it disconnects")
