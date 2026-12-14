@@ -22,3 +22,5 @@ out/
 .settings/
 .project
 .classpath
+# FastStats project token, injected at build time (see build-logic/platform-conventions.gradle.kts)
+faststats.token

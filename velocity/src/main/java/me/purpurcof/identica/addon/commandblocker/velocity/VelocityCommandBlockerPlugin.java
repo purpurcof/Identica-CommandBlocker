@@ -10,6 +10,9 @@ import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.plugin.Dependency;
 import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
+import dev.faststats.FastStatsContext;
+import dev.faststats.Metrics;
+import dev.faststats.velocity.FastStatsVelocity;
 import me.purpurcof.identica.addon.commandblocker.collector.DefaultCommandDefinitionCollector;
 import me.purpurcof.identica.addon.commandblocker.config.CommandBlockerConfiguration;
 import me.purpurcof.identica.addon.commandblocker.service.DefaultAuthenticationHoldService;
@@ -36,20 +39,29 @@ public class VelocityCommandBlockerPlugin {
     private final Logger logger;
     private final EventManager eventManager;
     private final Path dataDirectory;
+    private final FastStatsVelocity fastStats;
+    private volatile FastStatsContext context;
 
     @Inject
     public VelocityCommandBlockerPlugin(
             Logger logger,
             @DataDirectory Path dataDirectory,
-            EventManager eventManager
+            EventManager eventManager,
+            FastStatsVelocity fastStats
     ) {
         this.logger = logger;
         this.eventManager = eventManager;
         this.dataDirectory = dataDirectory;
+        this.fastStats = fastStats;
     }
 
     @Subscribe
     public void onProxyInitialize(ProxyInitializeEvent event) {
+        context = fastStats.builder()
+                .metrics(Metrics.Factory::create)
+                .build();
+        context.ready();
+
         IdenticaAPI.whenReady(this::enable);
     }
 
@@ -84,6 +96,10 @@ public class VelocityCommandBlockerPlugin {
 
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
+        FastStatsContext current = context;
+        context = null;
+        if (current != null) current.shutdown();
+
         logger.info("Identica-CommandBlocker shutting down");
     }
 }

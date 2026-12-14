@@ -15,6 +15,7 @@ shadow = "9.6.1"
 anvil = "3.0.0-dev.99+b5ff55b"
 # the models of Identica's messages refer to Commandant's message models, which the API only declares compileOnly
 commandant = "1.0.0"
+faststats = "0.33.0"
 
 [libraries]
 identica-api = { group = "me.whereareiam.identica", name = "api", version.ref = "identica" }
@@ -27,6 +28,10 @@ adventure = { group = "net.kyori", name = "adventure-api", version.ref = "advent
 adventure-minimessage = { group = "net.kyori", name = "adventure-text-minimessage", version.ref = "adventure" }
 bungeecord = { group = "net.md-5", name = "bungeecord-api", version.ref = "bungeecord" }
 velocity = { group = "com.velocitypowered", name = "velocity-api", version.ref = "velocity" }
+
+# metrics
+faststats-bungeecord = { group = "dev.faststats.metrics", name = "bungeecord", version.ref = "faststats" }
+faststats-velocity = { group = "dev.faststats.metrics", name = "velocity", version.ref = "faststats" }
 
 # test
 junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter", version.ref = "junit" }
