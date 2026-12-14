@@ -25,7 +25,11 @@ class CommandBlockerTest {
 	@CommandBlockerNetwork
 	void startsOnceIdenticaIsReady(ScenarioContext anvil) {
 		// The addon reads Identica's commands whenever a player runs one, so nothing else has to be loaded first.
-		anvil.processes().proxy(PROXY).console().watchFromStart().printed(READY, Duration.ofSeconds(60));
+		var console = anvil.processes().proxy(PROXY).console();
+		console.watchFromStart().printed(READY, Duration.ofSeconds(60));
+		// Tab-complete requests are only filtered through PacketEvents; without that line the backend could still be
+		// asked for suggestions it should not answer during authentication.
+		console.watchFromStart().printed("Tab-complete filter registered through PacketEvents", Duration.ofSeconds(60));
 	}
 
 	@Test
