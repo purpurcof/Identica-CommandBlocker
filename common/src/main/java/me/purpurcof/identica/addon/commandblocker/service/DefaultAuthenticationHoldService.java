@@ -3,13 +3,16 @@ package me.purpurcof.identica.addon.commandblocker.service;
 import me.whereareiam.identica.event.EventListener;
 import me.whereareiam.identica.event.base.IdenticEvent;
 import me.whereareiam.identica.event.identity.IdentityDetachedEvent;
+import me.whereareiam.identica.event.pipeline.attempt.PipelineAttemptFinishedEvent;
 import me.whereareiam.identica.event.routing.completion.CompletionRoutingReachedEvent;
 import me.whereareiam.identica.event.routing.intent.RoutingIntentClearedEvent;
 import me.whereareiam.identica.event.routing.intent.RoutingIntentStartedEvent;
+import me.whereareiam.identica.event.routing.intent.RoutingIntentUpdatedEvent;
 import me.whereareiam.identica.event.scenario.ScenarioRequiredEvent;
 import me.whereareiam.identica.event.scenario.ScenarioResolvedEvent;
 import me.whereareiam.identica.model.routing.RoutingIntent;
 import me.whereareiam.identica.type.ScenarioResolution;
+import me.whereareiam.identica.type.pipeline.PipelineStatus;
 import me.whereareiam.identica.type.routing.reason.RoutingClearReason;
 import me.whereareiam.identica.type.routing.reason.RoutingReason;
 
@@ -30,6 +33,8 @@ public class DefaultAuthenticationHoldService implements AuthenticationHoldServi
         AUTHENTICATING,
         /** The scenario completed; the completion routing that follows has not started yet. */
         RESOLVED,
+        /** The post-login pipeline finished; its completion routing plan is about to be applied. */
+        COMPLETION_ROUTING,
         /** The completion routing to the post-login server is under way. */
         TRANSFERRING
     }
@@ -57,7 +62,25 @@ public class DefaultAuthenticationHoldService implements AuthenticationHoldServi
     }
 
     @IdenticEvent
+    public void onPipelineAttemptFinished(PipelineAttemptFinishedEvent event) {
+        // Only a complete pipeline is followed by a completion routing plan. A step NO_TARGET
+        // before this point belongs to step routing and must not free the connection.
+        if (event.getResult() == null
+                || event.getResult().getStatus() != PipelineStatus.COMPLETE
+                || event.getContext() == null
+                || event.getContext().getConnectionUniqueId() == null) return;
+
+        stages.computeIfPresent(event.getContext().getConnectionUniqueId(), (id, stage) ->
+                stage == Stage.TRANSFERRING ? stage : Stage.COMPLETION_ROUTING);
+    }
+
+    @IdenticEvent
     public void onRoutingIntentStarted(RoutingIntentStartedEvent event) {
+        markTransferring(event.getIntent());
+    }
+
+    @IdenticEvent
+    public void onRoutingIntentUpdated(RoutingIntentUpdatedEvent event) {
         markTransferring(event.getIntent());
     }
 
@@ -69,31 +92,26 @@ public class DefaultAuthenticationHoldService implements AuthenticationHoldServi
 
     @IdenticEvent
     public void onRoutingIntentCleared(RoutingIntentClearedEvent event) {
-        UUID connectionUniqueId = event.getConnectionUniqueId();
-        Stage stage = stages.get(connectionUniqueId);
-        if (stage == null) return;
-
         RoutingClearReason reason = event.getReason();
-        if (reason == RoutingClearReason.DISCONNECT) {
-            stages.remove(connectionUniqueId);
-            return;
-        }
+        RoutingIntent intent = event.getIntent();
 
-        // A resolved scenario whose completion plan has no destination has nothing left to wait
-        // for. A NO_TARGET while a scenario is still running, or after a transfer started, belongs
-        // to step routing and must not free the connection.
-        if (stage == Stage.RESOLVED && reason == RoutingClearReason.NO_TARGET) {
-            stages.remove(connectionUniqueId);
-            return;
-        }
+        // computeIfPresent keeps the check and the removal together, so a scenario that arrives
+        // between them cannot be released by this clear.
+        stages.computeIfPresent(event.getConnectionUniqueId(), (id, stage) ->
+                releases(stage, reason, intent) ? null : stage);
+    }
+
+    private boolean releases(Stage stage, RoutingClearReason reason, RoutingIntent intent) {
+        if (reason == RoutingClearReason.DISCONNECT) return true;
+
+        // A completion plan with no destination has nothing left to wait for. A NO_TARGET from a
+        // step plan must not free a connection, even once its scenario has resolved.
+        if (stage == Stage.COMPLETION_ROUTING && reason == RoutingClearReason.NO_TARGET) return true;
 
         // Normally CompletionRoutingReachedEvent releases first; this covers a completion plan
         // that is cleared as reached without that event reaching the listeners in between.
-        RoutingIntent intent = event.getIntent();
-        if (reason == RoutingClearReason.REACHED && intent != null
-                && intent.getReason() == RoutingReason.COMPLETION) {
-            stages.remove(connectionUniqueId);
-        }
+        return reason == RoutingClearReason.REACHED && intent != null
+                && intent.getReason() == RoutingReason.COMPLETION;
     }
 
     @IdenticEvent

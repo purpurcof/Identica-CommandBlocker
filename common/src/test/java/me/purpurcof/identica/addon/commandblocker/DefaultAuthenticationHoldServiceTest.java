@@ -2,13 +2,18 @@ package me.purpurcof.identica.addon.commandblocker;
 
 import me.purpurcof.identica.addon.commandblocker.service.DefaultAuthenticationHoldService;
 import me.whereareiam.identica.event.identity.IdentityDetachedEvent;
+import me.whereareiam.identica.event.pipeline.attempt.PipelineAttemptFinishedEvent;
 import me.whereareiam.identica.event.routing.completion.CompletionRoutingReachedEvent;
 import me.whereareiam.identica.event.routing.intent.RoutingIntentClearedEvent;
 import me.whereareiam.identica.event.routing.intent.RoutingIntentStartedEvent;
+import me.whereareiam.identica.event.routing.intent.RoutingIntentUpdatedEvent;
 import me.whereareiam.identica.event.scenario.ScenarioRequiredEvent;
 import me.whereareiam.identica.event.scenario.ScenarioResolvedEvent;
+import me.whereareiam.identica.model.pipeline.PipelineResult;
 import me.whereareiam.identica.model.routing.RoutingIntent;
+import me.whereareiam.identica.pipeline.ScenarioContext;
 import me.whereareiam.identica.type.ScenarioResolution;
+import me.whereareiam.identica.type.pipeline.PipelineType;
 import me.whereareiam.identica.type.routing.reason.RoutingClearReason;
 import me.whereareiam.identica.type.routing.reason.RoutingReason;
 import org.junit.jupiter.api.DisplayName;
@@ -49,6 +54,17 @@ class DefaultAuthenticationHoldServiceTest {
 
     private void startRouting(RoutingIntent intent) {
         holdService.onRoutingIntentStarted(new RoutingIntentStartedEvent(intent));
+    }
+
+    private void updateRouting(RoutingIntent intent) {
+        holdService.onRoutingIntentUpdated(new RoutingIntentUpdatedEvent(intent));
+    }
+
+    private void finishPipeline() {
+        ScenarioContext context = mock(ScenarioContext.class);
+        when(context.getConnectionUniqueId()).thenReturn(connectionId);
+        holdService.onPipelineAttemptFinished(new PipelineAttemptFinishedEvent(
+                context, PipelineType.AUTHENTICATION, PipelineResult.complete()));
     }
 
     private void clearRouting(RoutingClearReason reason) {
@@ -159,6 +175,7 @@ class DefaultAuthenticationHoldServiceTest {
     void releasesWhenThereIsNoDestination() {
         requireScenario();
         resolveScenario(ScenarioResolution.COMPLETED);
+        finishPipeline();
 
         clearRouting(RoutingClearReason.NO_TARGET);
 
@@ -175,12 +192,37 @@ class DefaultAuthenticationHoldServiceTest {
         assertTrue(holdService.isHeld(connectionId));
     }
 
+    @DisplayName("Keeps holding when a step has no server after the scenario resolved")
+    @Test
+    void keepsHoldingWhenStepHasNoDestinationAfterResolution() {
+        requireScenario();
+        resolveScenario(ScenarioResolution.COMPLETED);
+
+        clearRouting(RoutingClearReason.NO_TARGET);
+
+        assertTrue(holdService.isHeld(connectionId));
+    }
+
     @DisplayName("Keeps holding when a missing destination follows a started completion transfer")
     @Test
     void keepsHoldingWhenCompletionTransferStarted() {
         requireScenario();
         resolveScenario(ScenarioResolution.COMPLETED);
+        finishPipeline();
         startRouting(intent(RoutingReason.COMPLETION));
+
+        clearRouting(RoutingClearReason.NO_TARGET);
+
+        assertTrue(holdService.isHeld(connectionId));
+    }
+
+    @DisplayName("Keeps holding when a missing destination follows an updated completion transfer")
+    @Test
+    void keepsHoldingWhenCompletionTransferUpdated() {
+        requireScenario();
+        resolveScenario(ScenarioResolution.COMPLETED);
+        finishPipeline();
+        updateRouting(intent(RoutingReason.COMPLETION));
 
         clearRouting(RoutingClearReason.NO_TARGET);
 
