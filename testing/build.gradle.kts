@@ -93,7 +93,7 @@ anvil {
     artifact("premium", identicaJar("Premium", "identica.premium.jar"))
     artifact("commandblocker", velocityJar)
     // Anvil downloads PacketEvents into the proxy's plugins folder; the addon filters tab-complete requests through it.
-    artifact("packetevents", "maven.modrinth:packetevents:${libs.versions.packetevents.plugin.get()}+velocity")
+    artifact("packetevents", "maven.modrinth:packetevents:${libs.versions.packetevents.plugin.get()}")
 }
 
 // Every managed process runs on one exact LTS chosen during planning. Asking for the JVM the tests themselves run
