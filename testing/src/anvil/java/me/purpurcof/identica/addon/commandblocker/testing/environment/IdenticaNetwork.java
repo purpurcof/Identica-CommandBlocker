@@ -17,8 +17,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Builds the network the addon runs in: a Velocity proxy with Identica and its Credential and Premium providers and the
- * packaged addon, an {@code auth} server where players wait while they authenticate or register, and a {@code lobby}
+ * Builds the network the addon runs in: a Velocity proxy with Identica and its Credential and Premium providers,
+ * PacketEvents and the packaged addon, an {@code auth} server where players wait while they authenticate or register,
+ * and a {@code lobby}
  * they reach afterwards. The proxy is new in every test; the two servers keep running and serve one test after
  * another.
  */
@@ -58,6 +59,7 @@ public final class IdenticaNetwork {
 				.asset(artifact("credential", Path.of(DATA, "providers", "credential.jar")))
 				.asset(artifact("premium", Path.of(DATA, "providers", "premium.jar")))
 				.asset(artifact("commandblocker", Path.of("plugins", "identica-commandblocker.jar")))
+				.asset(artifact("packetevents", Path.of("plugins", "packetevents.jar")))
 				.cache(libraries("identica-libraries", Path.of(DATA, ".libraries")))
 				.cache(libraries("identica-provider-libraries", Path.of(DATA, "providers", ".libraries")));
 

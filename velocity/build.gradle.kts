@@ -5,7 +5,9 @@ plugins {
 dependencies {
     compileOnly(libs.velocity)
     annotationProcessor(libs.velocity)
+    compileOnly(libs.packetevents.api)
     compileOnly(libs.configura)
+    implementation(libs.faststats.velocity)
 
     testImplementation(libs.velocity)
     testImplementation(libs.configura)
@@ -13,6 +15,7 @@ dependencies {
 
 // the plugin version comes from the Gradle project version (see src/main/templates)
 val generateBuildConstants = tasks.register<Copy>("generateBuildConstants") {
+    description = "Expands the plugin templates with the project version."
     val properties = mapOf("version" to project.version.toString())
     inputs.properties(properties)
     from("src/main/templates")

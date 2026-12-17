@@ -29,11 +29,11 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # The proxy and server distributions, protocol library and Java runtimes Anvil downloads on first use.
       - name: Restore what Anvil downloads
-        uses: whereareiam/anvil-actions/setup@v1
+        uses: whereareiam/anvil-actions/setup@c987c8963e5b6098508bf9b73320912b6b803ecf # v1
 
       - name: Run the live tests
         uses: ./.github/actions/gradle-build
@@ -45,4 +45,4 @@ jobs:
       # A failed test keeps its network, whose console logs tell what the proxy did.
       - name: Report the failed scenarios
         if: failure()
-        uses: whereareiam/anvil-actions/report@v1
+        uses: whereareiam/anvil-actions/report@c987c8963e5b6098508bf9b73320912b6b803ecf # v1

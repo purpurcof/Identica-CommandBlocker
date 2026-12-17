@@ -9,6 +9,7 @@ import me.whereareiam.anvil.capability.messages.Messages;
 import me.whereareiam.anvil.capability.players.PlayerWatch;
 import me.whereareiam.anvil.capability.players.Players;
 import me.whereareiam.anvil.capability.session.Session;
+import me.whereareiam.anvil.player.api.model.text.Text;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -54,7 +55,7 @@ public final class Journey {
 		this.players = runningProxy.capability(Players.class);
 		this.playersWatch = players.watch();
 		this.proxy = runningProxy.console().watchFromStart();
-		this.configured = new IdenticaMessages(runningProxy.workDirectory().resolve("plugins"));
+		this.configured = new IdenticaMessages(runningProxy.files());
 	}
 
 	/**
@@ -73,7 +74,7 @@ public final class Journey {
 		proxy.printed(IdenticaNetwork.READY, Duration.ofSeconds(60));
 		session.connect();
 		session.connected(Duration.ofSeconds(30));
-		reported("[connected player] " + name + " (", "has connected");
+		reported("[connected player] " + name + " (");
 		return this;
 	}
 
@@ -82,7 +83,7 @@ public final class Journey {
 	 */
 	public Journey on(String backend) {
 		playersWatch.joined(player, backend, TIMEOUT);
-		reported("[server connection] " + name + " -> " + backend, "has connected");
+		reported("[server connection] " + name + " -> " + backend);
 		return this;
 	}
 
@@ -121,23 +122,6 @@ public final class Journey {
 		return this;
 	}
 
-	/**
-	 * Expects a message, arrived after the previous expectation, that contains a text, for what no configuration
-	 * file holds, such as a chat message.
-	 */
-	public Journey seesText(String text) {
-		receive(received -> received.contains(text), new MessageText(text));
-		return this;
-	}
-
-	/**
-	 * Expects that no message containing a text has arrived since the previous expectation, after giving it time to.
-	 */
-	public Journey doesNotSeeText(String text) {
-		messagesWatch.neverReceived(received -> received.contains(text), SETTLE);
-		return this;
-	}
-
 	public Journey enroll() {
 		return command("identica enroll credential");
 	}
@@ -158,18 +142,10 @@ public final class Journey {
 	}
 
 	/**
-	 * Sends a chat message, as the player types it without a leading slash.
-	 */
-	public Journey chat(String message) {
-		messages.chat(message);
-		return this;
-	}
-
-	/**
 	 * Returns the messages received since the previous expectation, without consuming them.
 	 */
 	private List<String> unread() {
-		return List.copyOf(messagesWatch.unread());
+		return messagesWatch.unread().stream().map(Text::plain).toList();
 	}
 
 	/**
@@ -186,11 +162,11 @@ public final class Journey {
 	/**
 	 * Waits for a proxy console line after the last one this journey matched.
 	 */
-	private void reported(String subject, String event) {
+	private void reported(String subject) {
 		try {
-			proxy.printed(line -> line.contains(subject) && line.contains(event), TIMEOUT);
+			proxy.printed(line -> line.contains(subject) && line.contains("has connected"), TIMEOUT);
 		} catch (IllegalStateException timeout) {
-			fail("The proxy did not report \"" + subject + " ... " + event + "\"", timeout);
+			fail("The proxy did not report \"" + subject + " ... has connected\"", timeout);
 		}
 	}
 

@@ -1,6 +1,8 @@
 package me.purpurcof.identica.addon.commandblocker;
 
 import me.purpurcof.identica.addon.commandblocker.collector.CommandDefinitionCollector;
+import me.purpurcof.identica.addon.commandblocker.service.AuthenticationHoldService;
+import me.purpurcof.identica.addon.commandblocker.service.CommandFilterService;
 import me.purpurcof.identica.addon.commandblocker.service.DefaultCommandFilterService;
 import me.whereareiam.identica.identity.actor.Identity;
 import me.whereareiam.identica.pipeline.PendingScenarioService;
@@ -20,9 +22,11 @@ import static org.mockito.Mockito.when;
 class DefaultCommandFilterServiceTest {
 
     private final PendingScenarioService pendingScenarios = mock(PendingScenarioService.class);
+    private final AuthenticationHoldService heldConnections = mock(AuthenticationHoldService.class);
     private final CommandDefinitionCollector definitionCollector = mock(CommandDefinitionCollector.class);
 
-    private final DefaultCommandFilterService service = new DefaultCommandFilterService(pendingScenarios, definitionCollector);
+    private final CommandFilterService service = new DefaultCommandFilterService(
+            pendingScenarios, heldConnections, definitionCollector);
 
     private void pending(UUID connectionId) {
         when(pendingScenarios.isPending(connectionId)).thenReturn(true);
@@ -135,6 +139,19 @@ class DefaultCommandFilterServiceTest {
         assertTrue(service.isBlocked(connectionId));
     }
 
+    @DisplayName("Keeps blocking a connection whose login was resolved but whose transfer has not been reached")
+    @Test
+    void blocksHeldConnectionWithoutPendingScenario() {
+        UUID connectionId = UUID.randomUUID();
+        when(heldConnections.isHeld(connectionId)).thenReturn(true);
+        when(definitionCollector.getAllowedDuringAuthAliases()).thenReturn(Set.of("login"));
+
+        // Identica already resolved the scenario, but the addon still holds the connection
+        assertTrue(service.isBlocked(connectionId));
+        assertFalse(service.isAllowed(connectionId, "/tp"));
+        assertTrue(service.isAllowed(connectionId, "/login"));
+    }
+
     @DisplayName("Returns false for blank command line")
     @Test
     void deniesBlankCommandLine() {
@@ -183,7 +200,6 @@ class DefaultCommandFilterServiceTest {
         assertFalse(service.isAllowed(connectionId, "/bungeecord:login"));
     }
 
-    @SuppressWarnings("DataFlowIssue")
     @DisplayName("A null connection id is never blocked (and does not throw)")
     @Test
     void nullConnectionIdIsNotBlocked() {

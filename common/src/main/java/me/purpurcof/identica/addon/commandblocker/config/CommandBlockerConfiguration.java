@@ -4,14 +4,23 @@ import me.whereareiam.configura.Configura;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class CommandBlockerConfiguration {
 
+    private static final Logger LOGGER = Logger.getLogger(CommandBlockerConfiguration.class.getName());
+
+    // null for the built-in defaults, which have nothing to read from
     private final Configura config;
     private final Path path;
     private volatile CommandBlockerConfig data;
 
     /**
+     * Reads the settings file, and falls back to the built-in defaults when it cannot be read (a typo in the file,
+     * for example). A blocker that fails to start would let every command through, so a broken file must not stop it:
+     * the defaults allow nothing beyond Identica's own commands. {@link #reload()} reads the file again.
+     *
      * @param base Identica's shared Configura instance ({@code IdenticaAPI.getConfigura()}); the settings file
      *             is read and written in the format Identica is configured with, using Identica's own copy of
      *             the library
@@ -19,7 +28,35 @@ public class CommandBlockerConfiguration {
     public CommandBlockerConfiguration(Path dataDirectory, Configura base) {
         this.config = base.withDefaults(CommandBlockerConfigDefaults.class);
         this.path = dataDirectory.resolve("settings");
-        this.data = load();
+
+        CommandBlockerConfig loaded;
+        try {
+            loaded = load();
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Could not read " + path + "; using the built-in defaults, which allow no commands "
+                    + "beyond Identica's own. Fix the file and reload Identica.", e);
+            loaded = defaults();
+        }
+
+        this.data = loaded;
+    }
+
+    private CommandBlockerConfiguration(CommandBlockerConfig data) {
+        this.config = null;
+        this.path = null;
+        this.data = data;
+    }
+
+    /**
+     * The settings a fresh install starts with, without reading or writing any file. For when Identica's Configura
+     * cannot be used at all.
+     */
+    public static CommandBlockerConfiguration builtInDefaults() {
+        return new CommandBlockerConfiguration(defaults());
+    }
+
+    private static CommandBlockerConfig defaults() {
+        return new CommandBlockerConfigDefaults().supply(new CommandBlockerConfig());
     }
 
     private CommandBlockerConfig load() {
@@ -27,6 +64,8 @@ public class CommandBlockerConfiguration {
     }
 
     public void reload() {
+        if (config == null) return;
+
         data = load();
     }
 
