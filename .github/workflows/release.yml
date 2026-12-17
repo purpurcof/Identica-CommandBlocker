@@ -64,6 +64,10 @@ jobs:
       contents: write
       checks: write
 
+    env:
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN || secrets.MODRINTH_API_TOKEN }}
+      MODRINTH_PROJECT_ID: ${{ secrets.MODRINTH_PROJECT_ID }}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -97,6 +101,72 @@ jobs:
           files: |
             output/${{ needs.prepare.outputs.name }}-Velocity-${{ needs.prepare.outputs.version }}.jar
             output/${{ needs.prepare.outputs.name }}-BungeeCord-${{ needs.prepare.outputs.version }}.jar
+
+      - name: Remove existing Modrinth versions
+        if: ${{ env.MODRINTH_TOKEN != '' && env.MODRINTH_PROJECT_ID != '' }}
+        shell: bash
+        env:
+          PROJECT_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -uo pipefail
+          if ! versions=$(curl -fsS -H "Authorization: $MODRINTH_TOKEN" \
+            "https://api.modrinth.com/v2/project/$MODRINTH_PROJECT_ID/version"); then
+            echo "::warning::Could not list Modrinth versions of project $MODRINTH_PROJECT_ID"
+            exit 0
+          fi
+          for version in $(echo "$versions" | jq -r --arg number "$PROJECT_VERSION" \
+            '.[] | select(.version_number == $number) | .id'); do
+            echo "Removing Modrinth version $version ($PROJECT_VERSION) of project $MODRINTH_PROJECT_ID"
+            curl -fsS -X DELETE -H "Authorization: $MODRINTH_TOKEN" \
+              "https://api.modrinth.com/v2/version/$version" ||
+              echo "::warning::Could not remove Modrinth version $version"
+          done
+
+      - name: Publish Velocity to Modrinth
+        uses: Kir-Antipov/mc-publish@c23376546a97f5ba7984e94445da359459b14419 # v3
+        if: ${{ env.MODRINTH_TOKEN != '' && env.MODRINTH_PROJECT_ID != '' }}
+        with:
+          modrinth-id: ${{ env.MODRINTH_PROJECT_ID }}
+          modrinth-token: ${{ env.MODRINTH_TOKEN }}
+          modrinth-dependencies: |
+            DDxUcAy9(required)
+          files: output/${{ needs.prepare.outputs.name }}-Velocity-${{ needs.prepare.outputs.version }}.jar
+          name: ${{ needs.prepare.outputs.name }} ${{ needs.prepare.outputs.version }}
+          version: ${{ needs.prepare.outputs.version }}
+          version-type: release
+          loaders: velocity
+          game-versions: |
+            1.21.11
+            26.1
+            26.1.1
+            26.1.2
+            26.2
+            26.3
+          changelog: |
+            **More information**: https://github.com/${{ github.repository }}/releases/tag/${{ needs.prepare.outputs.release-tag }}
+
+      - name: Publish BungeeCord to Modrinth
+        uses: Kir-Antipov/mc-publish@c23376546a97f5ba7984e94445da359459b14419 # v3
+        if: ${{ env.MODRINTH_TOKEN != '' && env.MODRINTH_PROJECT_ID != '' }}
+        with:
+          modrinth-id: ${{ env.MODRINTH_PROJECT_ID }}
+          modrinth-token: ${{ env.MODRINTH_TOKEN }}
+          modrinth-dependencies: |
+            DDxUcAy9(required)
+          files: output/${{ needs.prepare.outputs.name }}-BungeeCord-${{ needs.prepare.outputs.version }}.jar
+          name: ${{ needs.prepare.outputs.name }} ${{ needs.prepare.outputs.version }}
+          version: ${{ needs.prepare.outputs.version }}
+          version-type: release
+          loaders: bungeecord
+          game-versions: |
+            1.21.11
+            26.1
+            26.1.1
+            26.1.2
+            26.2
+            26.3
+          changelog: |
+            **More information**: https://github.com/${{ github.repository }}/releases/tag/${{ needs.prepare.outputs.release-tag }}
 
       - name: Upload distribution artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
