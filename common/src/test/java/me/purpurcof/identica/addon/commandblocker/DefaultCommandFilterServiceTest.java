@@ -2,6 +2,7 @@ package me.purpurcof.identica.addon.commandblocker;
 
 import me.purpurcof.identica.addon.commandblocker.collector.CommandDefinitionCollector;
 import me.purpurcof.identica.addon.commandblocker.service.AuthenticationHoldService;
+import me.purpurcof.identica.addon.commandblocker.service.CommandFilterService;
 import me.purpurcof.identica.addon.commandblocker.service.DefaultCommandFilterService;
 import me.whereareiam.identica.identity.actor.Identity;
 import me.whereareiam.identica.pipeline.PendingScenarioService;
@@ -24,7 +25,7 @@ class DefaultCommandFilterServiceTest {
     private final AuthenticationHoldService heldConnections = mock(AuthenticationHoldService.class);
     private final CommandDefinitionCollector definitionCollector = mock(CommandDefinitionCollector.class);
 
-    private final DefaultCommandFilterService service = new DefaultCommandFilterService(
+    private final CommandFilterService service = new DefaultCommandFilterService(
             pendingScenarios, heldConnections, definitionCollector);
 
     private void pending(UUID connectionId) {
