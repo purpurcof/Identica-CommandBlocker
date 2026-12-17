@@ -14,12 +14,6 @@ plugins {
 
 description = "Live player journeys against the packaged Identica-CommandBlocker on a real Velocity proxy"
 
-java {
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(25))
-    }
-}
-
 val identicaRelease = libs.versions.identica.get()
 
 /** Resolved once per artifact name, so the download task below is registered once per artifact. */
