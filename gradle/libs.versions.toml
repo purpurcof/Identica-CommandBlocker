@@ -9,9 +9,8 @@ adventure = "5.2.0"
 bungeecord = "26.1-R0.1-SNAPSHOT"
 velocity = "4.2.1-SNAPSHOT"
 packetevents = "2.15.0"
-packetevents-plugin = "2.15.0"
+packetevents-plugin = "2.15.0+velocity"
 junit = "6.1.3"
-junit-platform = "6.1.3"
 mockito = "5.24.0"
 shadow = "9.6.1"
 anvil = "3.0.0-dev.99+b5ff55b"
@@ -31,6 +30,7 @@ adventure-minimessage = { group = "net.kyori", name = "adventure-text-minimessag
 bungeecord = { group = "net.md-5", name = "bungeecord-api", version.ref = "bungeecord" }
 velocity = { group = "com.velocitypowered", name = "velocity-api", version.ref = "velocity" }
 packetevents-api = { group = "com.github.retrooper", name = "packetevents-api", version.ref = "packetevents" }
+packetevents-plugin = { group = "maven.modrinth", name = "packetevents", version.ref = "packetevents-plugin" }
 
 # metrics
 faststats-bungeecord = { group = "dev.faststats.metrics", name = "bungeecord", version.ref = "faststats" }
@@ -38,10 +38,9 @@ faststats-velocity = { group = "dev.faststats.metrics", name = "velocity", versi
 
 # test
 junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter", version.ref = "junit" }
-junit-platform = { group = "org.junit.platform", name = "junit-platform-launcher", version.ref = "junit-platform" }
+junit-platform = { group = "org.junit.platform", name = "junit-platform-launcher", version.ref = "junit" }
 mockito-core = { group = "org.mockito", name = "mockito-core", version.ref = "mockito" }
 mockito-junit = { group = "org.mockito", name = "mockito-junit-jupiter", version.ref = "mockito" }
-
 
 shadow-gradle-plugin = { group = "com.gradleup.shadow", name = "shadow-gradle-plugin", version.ref = "shadow" }
 
@@ -55,4 +54,3 @@ anvil-junit = { id = "me.whereareiam.anvil.junit", version.ref = "anvil" }
 anvil-capability-default = { id = "me.whereareiam.anvil.capability.default", version.ref = "anvil" }
 anvil-platform-paper = { id = "me.whereareiam.anvil.platform.paper", version.ref = "anvil" }
 anvil-platform-velocity = { id = "me.whereareiam.anvil.platform.velocity", version.ref = "anvil" }
-shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }

@@ -74,7 +74,7 @@ public final class Journey {
 		proxy.printed(IdenticaNetwork.READY, Duration.ofSeconds(60));
 		session.connect();
 		session.connected(Duration.ofSeconds(30));
-		reported("[connected player] " + name + " (", "has connected");
+		reported("[connected player] " + name + " (");
 		return this;
 	}
 
@@ -83,7 +83,7 @@ public final class Journey {
 	 */
 	public Journey on(String backend) {
 		playersWatch.joined(player, backend, TIMEOUT);
-		reported("[server connection] " + name + " -> " + backend, "has connected");
+		reported("[server connection] " + name + " -> " + backend);
 		return this;
 	}
 
@@ -122,23 +122,6 @@ public final class Journey {
 		return this;
 	}
 
-	/**
-	 * Expects a message, arrived after the previous expectation, that contains a text, for what no configuration
-	 * file holds, such as a chat message.
-	 */
-	public Journey seesText(String text) {
-		receive(received -> received.contains(text), new MessageText(text));
-		return this;
-	}
-
-	/**
-	 * Expects that no message containing a text has arrived since the previous expectation, after giving it time to.
-	 */
-	public Journey doesNotSeeText(String text) {
-		messagesWatch.neverReceived(received -> received.contains(text), SETTLE);
-		return this;
-	}
-
 	public Journey enroll() {
 		return command("identica enroll credential");
 	}
@@ -155,14 +138,6 @@ public final class Journey {
 
 	public Journey command(String command) {
 		messages.command(command);
-		return this;
-	}
-
-	/**
-	 * Sends a chat message, as the player types it without a leading slash.
-	 */
-	public Journey chat(String message) {
-		messages.chat(message);
 		return this;
 	}
 
@@ -187,11 +162,11 @@ public final class Journey {
 	/**
 	 * Waits for a proxy console line after the last one this journey matched.
 	 */
-	private void reported(String subject, String event) {
+	private void reported(String subject) {
 		try {
-			proxy.printed(line -> line.contains(subject) && line.contains(event), TIMEOUT);
+			proxy.printed(line -> line.contains(subject) && line.contains("has connected"), TIMEOUT);
 		} catch (IllegalStateException timeout) {
-			fail("The proxy did not report \"" + subject + " ... " + event + "\"", timeout);
+			fail("The proxy did not report \"" + subject + " ... has connected\"", timeout);
 		}
 	}
 

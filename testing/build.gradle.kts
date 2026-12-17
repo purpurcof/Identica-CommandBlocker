@@ -14,12 +14,6 @@ plugins {
 
 description = "Live player journeys against the packaged Identica-CommandBlocker on a real Velocity proxy"
 
-java {
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(25))
-    }
-}
-
 val identicaRelease = libs.versions.identica.get()
 
 /** Resolved once per artifact name, so the download task below is registered once per artifact. */
@@ -54,6 +48,11 @@ fun identicaJar(name: String, property: String): Any = identicaJars.getOrPut(nam
     }
     files(target).builtBy(download)
 }
+
+/** The jar of a plugin as its authors publish it, without its transitive dependencies. */
+fun thirdPartyPlugin(plugin: Provider<MinimalExternalModuleDependency>): Configuration =
+    configurations.detachedConfiguration(dependencies.create(plugin.get()))
+        .apply { isTransitive = false }
 
 dependencies {
     // The models of the Identica release the tests run against, which the addon is built against as well, to read the
@@ -93,7 +92,7 @@ anvil {
     artifact("premium", identicaJar("Premium", "identica.premium.jar"))
     artifact("commandblocker", velocityJar)
     // Anvil downloads PacketEvents into the proxy's plugins folder; the addon filters tab-complete requests through it.
-    artifact("packetevents", "maven.modrinth:packetevents:${libs.versions.packetevents.plugin.get()}+velocity")
+    artifact("packetevents", thirdPartyPlugin(libs.packetevents.plugin))
 }
 
 // Every managed process runs on one exact LTS chosen during planning. Asking for the JVM the tests themselves run

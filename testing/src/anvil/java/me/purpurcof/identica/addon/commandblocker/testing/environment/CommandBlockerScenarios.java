@@ -34,7 +34,8 @@ public final class CommandBlockerScenarios implements AnvilScenarioFactory<Comma
 	private static Map<String, String> settings(@NotNull CommandBlockerNetwork declaration) {
 		if (declaration.allowedCommands().length == 0) return Map.of();
 
-		CommandBlockerConfig config = new CommandBlockerConfigDefaults().supply(new CommandBlockerConfig());
+		CommandBlockerConfig config = new CommandBlockerConfig();
+		new CommandBlockerConfigDefaults().supply(config);
 		config.setAllowedCommands(List.of(declaration.allowedCommands()));
 		return Map.of("settings.yml", new String(CONFIGURA.writeBytes(config), StandardCharsets.UTF_8));
 	}

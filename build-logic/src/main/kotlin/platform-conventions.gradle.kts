@@ -21,7 +21,7 @@ val faststatsToken = providers.environmentVariable("FASTSTATS_TOKEN")
     )
     .orElse("")
 
-tasks.withType<org.gradle.language.jvm.tasks.ProcessResources>().configureEach {
+tasks.withType<ProcessResources>().configureEach {
     inputs.property("faststatsToken", faststatsToken)
     filesMatching("META-INF/faststats/*.token") { expand("faststatsToken" to faststatsToken.get()) }
 }

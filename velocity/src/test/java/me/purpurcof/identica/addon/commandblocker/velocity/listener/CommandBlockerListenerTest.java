@@ -45,8 +45,8 @@ class CommandBlockerListenerTest {
         return event;
     }
 
-    private CommandExecuteEvent event(CommandSource source, String command, CommandExecuteEvent.SignedState state) {
-        CommandExecuteEvent event = event(source, command);
+    private CommandExecuteEvent signedEvent(CommandSource source, CommandExecuteEvent.SignedState state) {
+        CommandExecuteEvent event = event(source, "say hi");
         when(event.getInvocationInfo()).thenReturn(new CommandExecuteEvent.InvocationInfo(state, CommandExecuteEvent.Source.PLAYER));
         return event;
     }
@@ -133,7 +133,7 @@ class CommandBlockerListenerTest {
     void disconnectsOnSignedCommands() {
         when(filter.isBlocked(playerId)).thenReturn(true);
         when(filter.isAllowed(playerId, "say hi")).thenReturn(false);
-        CommandExecuteEvent event = event(player, "say hi", CommandExecuteEvent.SignedState.SIGNED_WITH_ARGS);
+        CommandExecuteEvent event = signedEvent(player, CommandExecuteEvent.SignedState.SIGNED_WITH_ARGS);
 
         listener.onEvent(event);
 
@@ -147,7 +147,7 @@ class CommandBlockerListenerTest {
     void doesNotDisconnectWithoutSignedArguments() {
         when(filter.isBlocked(playerId)).thenReturn(true);
         when(filter.isAllowed(playerId, "say hi")).thenReturn(false);
-        CommandExecuteEvent event = event(player, "say hi", CommandExecuteEvent.SignedState.SIGNED_WITHOUT_ARGS);
+        CommandExecuteEvent event = signedEvent(player, CommandExecuteEvent.SignedState.SIGNED_WITHOUT_ARGS);
 
         listener.onEvent(event);
 

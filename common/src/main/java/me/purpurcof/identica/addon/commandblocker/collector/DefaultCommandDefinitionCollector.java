@@ -57,6 +57,7 @@ public class DefaultCommandDefinitionCollector implements CommandDefinitionColle
      * {@code /identica admin reload} also reloads this addon's settings.
      */
     @IdenticEvent
+    @SuppressWarnings("unused")
     public void onReloaded(IdenticaReloadedEvent event) {
         config.reload();
         rebuildCaches();
