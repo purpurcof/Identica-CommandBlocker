@@ -4,12 +4,6 @@ plugins {
 
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
-java {
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(25))
-    }
-}
-
 dependencies {
     compileOnly(libs.findLibrary("identica-api").get())
     compileOnly(libs.findLibrary("keystone").get())
