@@ -31,6 +31,7 @@ adventure-minimessage = { group = "net.kyori", name = "adventure-text-minimessag
 bungeecord = { group = "net.md-5", name = "bungeecord-api", version.ref = "bungeecord" }
 velocity = { group = "com.velocitypowered", name = "velocity-api", version.ref = "velocity" }
 packetevents-api = { group = "com.github.retrooper", name = "packetevents-api", version.ref = "packetevents" }
+packetevents-plugin = { group = "maven.modrinth", name = "packetevents", version.ref = "packetevents-plugin" }
 
 # metrics
 faststats-bungeecord = { group = "dev.faststats.metrics", name = "bungeecord", version.ref = "faststats" }
