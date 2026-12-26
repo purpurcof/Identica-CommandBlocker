@@ -1,5 +1,6 @@
 package me.purpurcof.identica.addon.commandblocker;
 
+import me.purpurcof.identica.addon.commandblocker.config.CommandBlockerConfig;
 import me.purpurcof.identica.addon.commandblocker.config.CommandBlockerConfiguration;
 import me.whereareiam.configura.Config;
 import org.junit.jupiter.api.DisplayName;
@@ -9,7 +10,12 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -108,5 +114,83 @@ class CommandBlockerConfigurationTest {
         config.reload();
 
         assertNotNull(config.getBlockedMessage());
+    }
+
+    @DisplayName("Warns once per unmatchable allow-list entry and stays quiet for normal entries")
+    @Test
+    void warnsAboutUnmatchableEntries() throws IOException {
+        CommandBlockerConfiguration config = create();
+        Path file = settingsFile();
+        String content = Files.readString(file);
+        Files.writeString(file, content.replaceAll("(?m)^(allowed-commands|allowedCommands):.*$",
+                "$1:\n  - \"2fa  status\"\n  - \"//login\"\n  - \"rules\"\n  - \"\""));
+
+        Logger logger = Logger.getLogger(CommandBlockerConfiguration.class.getName());
+        List<LogRecord> records = new ArrayList<>();
+        Handler handler = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                if (record.getLevel() == Level.WARNING) records.add(record);
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        logger.addHandler(handler);
+        try {
+            config.reload();
+        } finally {
+            logger.removeHandler(handler);
+        }
+
+        List<String> messages = records.stream().map(LogRecord::getMessage).toList();
+        assertEquals(3, messages.size(), messages.toString());
+        assertTrue(messages.get(0).contains("entry #1"), messages.get(0));
+        assertTrue(messages.get(1).contains("entry #2"), messages.get(1));
+        assertTrue(messages.get(2).contains("entry #4"), messages.get(2));
+        assertFalse(messages.stream().anyMatch(message -> message.contains("\"rules\"")), messages.toString());
+        assertEquals(List.of("2fa  status", "//login", "rules", ""), config.getAllowedCommands());
+    }
+
+    @DisplayName("Warns about an allow-list entry that contains a tab")
+    @Test
+    void warnsAboutTabEntry() throws Exception {
+        CommandBlockerConfig data = new CommandBlockerConfig();
+        data.setAllowedCommands(List.of("2fa\tstatus"));
+
+        List<LogRecord> records = new ArrayList<>();
+        Handler handler = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                if (record.getLevel() == Level.WARNING) records.add(record);
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Logger logger = Logger.getLogger(CommandBlockerConfiguration.class.getName());
+        logger.addHandler(handler);
+        try {
+            var method = CommandBlockerConfiguration.class.getDeclaredMethod("warnAboutUnmatchableEntries", CommandBlockerConfig.class);
+            method.setAccessible(true);
+            method.invoke(create(), data);
+        } finally {
+            logger.removeHandler(handler);
+        }
+
+        List<String> messages = records.stream().map(LogRecord::getMessage).toList();
+        assertEquals(1, messages.size(), messages.toString());
+        assertTrue(messages.get(0).contains("entry #1"), messages.get(0));
+        assertTrue(messages.get(0).contains("tab"), messages.get(0));
     }
 }
