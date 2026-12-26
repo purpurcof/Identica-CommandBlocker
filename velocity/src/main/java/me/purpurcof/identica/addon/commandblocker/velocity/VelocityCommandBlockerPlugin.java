@@ -76,16 +76,28 @@ public class VelocityCommandBlockerPlugin {
 
     @Subscribe
     public void onProxyInitialize(ProxyInitializeEvent event) {
-        ErrorTracker tracker = ErrorTracker.contextAware();
-        context = fastStats.builder()
-                .metrics(Metrics.Factory::create)
-                .errorTrackerService(tracker)
-                .build();
-        errorTracker = tracker;
-        context.ready();
-
         installTabCompleteFilter();
         IdenticaAPI.whenReady(this::enable);
+
+        startMetrics();
+    }
+
+    /**
+     * Telemetry is optional: a failure to start it must not leave the blocker unregistered.
+     */
+    private void startMetrics() {
+        try {
+            ErrorTracker tracker = ErrorTracker.contextAware();
+            FastStatsContext started = fastStats.builder()
+                    .metrics(Metrics.Factory::create)
+                    .errorTrackerService(tracker)
+                    .build();
+            context = started;
+            errorTracker = tracker;
+            started.ready();
+        } catch (LinkageError | RuntimeException e) {
+            logger.warn("Could not start FastStats; metrics and error tracking are disabled", e);
+        }
     }
 
     private void enable(IdenticaAPI identica) {
