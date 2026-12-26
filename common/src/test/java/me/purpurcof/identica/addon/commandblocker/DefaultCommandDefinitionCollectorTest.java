@@ -52,9 +52,25 @@ class DefaultCommandDefinitionCollectorTest {
         DefaultCommandDefinitionCollector collector = new DefaultCommandDefinitionCollector(config, commandService);
 
         when(config.getAllowedCommands()).thenReturn(List.of("spawn"));
+        when(config.reload()).thenReturn(true);
         collector.onReloaded(null);
 
         verify(config).reload();
         assertEquals(Set.of("spawn"), collector.getAllowedDuringAuthAliases());
+    }
+
+    @DisplayName("Keeps the previous aliases when the settings cannot be reloaded")
+    @Test
+    void keepsPreviousAliasesWhenReloadFails() {
+        when(config.getAllowedCommands()).thenReturn(List.of("rules"));
+        when(commandService.getCommandsAvailableWhilePending()).thenReturn(Set.of());
+        DefaultCommandDefinitionCollector collector = new DefaultCommandDefinitionCollector(config, commandService);
+
+        when(config.getAllowedCommands()).thenReturn(List.of("spawn"));
+        when(config.reload()).thenReturn(false);
+        collector.onReloaded(null);
+
+        verify(config).reload();
+        assertEquals(Set.of("rules"), collector.getAllowedDuringAuthAliases());
     }
 }
