@@ -66,4 +66,23 @@ class TabCompletePolicyTest {
         assertTrue(TabCompletePolicy.shouldCancel("login", true, Set.of()));
         assertTrue(TabCompletePolicy.shouldCancel("/login ", true, Set.of()));
     }
+
+    @DisplayName("Treats a slash-less 1.13+ request as chat, not as a command")
+    @Test
+    void treatsSlashlessModernRequestAsChat() {
+        assertTrue(TabCompletePolicy.isCommandRequest(false, "/login Ste"));
+        assertTrue(TabCompletePolicy.shouldCancel("login Ste",
+                TabCompletePolicy.isCommandRequest(false, "login Ste"), ALLOWED));
+        assertFalse(TabCompletePolicy.shouldCancel("/login Ste",
+                TabCompletePolicy.isCommandRequest(false, "/login Ste"), ALLOWED));
+    }
+
+    @DisplayName("Honours the legacy assume-command flag")
+    @Test
+    void honoursLegacyAssumeCommandFlag() {
+        assertTrue(TabCompletePolicy.isCommandRequest(true, "login"));
+        assertTrue(TabCompletePolicy.isCommandRequest(false, "/login"));
+        assertFalse(TabCompletePolicy.isCommandRequest(false, "login"));
+        assertFalse(TabCompletePolicy.isCommandRequest(false, null));
+    }
 }

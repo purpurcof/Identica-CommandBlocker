@@ -17,6 +17,20 @@ final class TabCompletePolicy {
     private TabCompletePolicy() {}
 
     /**
+     * Clients up to 1.12 say themselves whether the text is a command through the assume-command flag. From 1.13 on
+     * that flag is gone and a command is sent with its leading slash, while chat completion text has none.
+     *
+     * @param assumeCommand the legacy assume-command flag
+     * @param text          the text typed so far, as the client sent it
+     * @return whether the request is for a command rather than for chat
+     */
+    static boolean isCommandRequest(boolean assumeCommand, String text) {
+        if (assumeCommand) return true;
+
+        return text != null && text.startsWith("/");
+    }
+
+    /**
      * @param text           the text typed so far, as the client sent it
      * @param commandRequest whether the request is for a command rather than for chat
      * @param allowedAliases the commands that may be run while authenticating, normalized
