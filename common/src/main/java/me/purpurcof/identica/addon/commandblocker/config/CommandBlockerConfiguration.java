@@ -63,10 +63,21 @@ public class CommandBlockerConfiguration {
         return config.update(path, CommandBlockerConfig.class);
     }
 
-    public void reload() {
-        if (config == null) return;
+    /**
+     * Reads the settings file again. A file that cannot be read is reported and the previous settings stay in use.
+     *
+     * @return whether the settings were reloaded
+     */
+    public boolean reload() {
+        if (config == null) return false;
 
-        data = load();
+        try {
+            data = load();
+            return true;
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Could not read " + path + "; keeping the previous settings. Fix the file and reload Identica.", e);
+            return false;
+        }
     }
 
     public String getPrefix() {

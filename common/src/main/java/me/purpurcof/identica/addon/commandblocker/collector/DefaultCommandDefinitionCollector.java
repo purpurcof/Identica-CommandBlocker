@@ -59,8 +59,7 @@ public class DefaultCommandDefinitionCollector implements CommandDefinitionColle
     @IdenticEvent
     @SuppressWarnings("unused")
     public void onReloaded(IdenticaReloadedEvent event) {
-        config.reload();
-        rebuildCaches();
+        if (config.reload()) rebuildCaches();
     }
 
     private void rebuildCaches() {

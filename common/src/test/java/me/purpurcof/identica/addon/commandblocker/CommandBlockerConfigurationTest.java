@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -63,8 +64,22 @@ class CommandBlockerConfigurationTest {
         Path file = settingsFile();
         Files.writeString(file, Files.readString(file).replaceAll("(?m)^(allowed-commands|allowedCommands):.*$", "$1:\n  - \"rules\""));
 
-        config.reload();
+        assertTrue(config.reload());
 
+        assertEquals(List.of("rules"), config.getAllowedCommands());
+    }
+
+    @DisplayName("A broken file during reload keeps the previous settings instead of throwing")
+    @Test
+    void keepsPreviousSettingsWhenReloadFails() throws IOException {
+        CommandBlockerConfiguration config = create();
+        Path file = settingsFile();
+        Files.writeString(file, Files.readString(file).replaceAll("(?m)^(allowed-commands|allowedCommands):.*$", "$1:\n  - \"rules\""));
+        assertTrue(config.reload());
+
+        Files.writeString(file, "{{{ not: [valid\n\t- : ::");
+
+        assertFalse(assertDoesNotThrow(config::reload));
         assertEquals(List.of("rules"), config.getAllowedCommands());
     }
 
