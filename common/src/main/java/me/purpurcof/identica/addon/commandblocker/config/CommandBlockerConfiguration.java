@@ -1,5 +1,6 @@
 package me.purpurcof.identica.addon.commandblocker.config;
 
+import me.purpurcof.identica.addon.commandblocker.util.AliasNormalizer;
 import me.whereareiam.configura.Configura;
 
 import java.nio.file.Path;
@@ -60,7 +61,50 @@ public class CommandBlockerConfiguration {
     }
 
     private CommandBlockerConfig load() {
-        return config.update(path, CommandBlockerConfig.class);
+        CommandBlockerConfig loaded = config.update(path, CommandBlockerConfig.class);
+        warnAboutUnmatchableEntries(loaded);
+        return loaded;
+    }
+
+    /**
+     * Entries that contain repeated spaces, tabs or more than one leading slash are kept as configured, but can
+     * never match a command line as it arrives. Warning about them keeps the mismatch visible without silently
+     * broadening what the allow-list matches.
+     */
+    private void warnAboutUnmatchableEntries(CommandBlockerConfig loaded) {
+        List<String> entries = loaded.getAllowedCommands();
+        if (entries == null) return;
+
+        for (int i = 0; i < entries.size(); i++) {
+            String entry = entries.get(i);
+            if (entry == null || entry.isBlank()) {
+                LOGGER.warning("allowed-commands entry #" + (i + 1) + " is empty and will be ignored");
+                continue;
+            }
+            if (AliasNormalizer.normalize(entry).startsWith("/")) {
+                LOGGER.warning("allowed-commands entry #" + (i + 1) + " \"" + entry
+                        + "\" has more than one leading slash and will never match a command");
+                continue;
+            }
+            if (hasUnmatchableWhitespace(entry)) {
+                LOGGER.warning("allowed-commands entry #" + (i + 1) + " \"" + entry
+                        + "\" contains repeated spaces or a tab and will never match a command; use single spaces");
+            }
+        }
+    }
+
+    private static boolean hasUnmatchableWhitespace(String entry) {
+        String trimmed = entry.trim();
+        for (int i = 0; i < trimmed.length(); i++) {
+            char ch = trimmed.charAt(i);
+            if (ch == ' ') {
+                if (i + 1 < trimmed.length() && trimmed.charAt(i + 1) == ' ') return true;
+            } else if (Character.isWhitespace(ch)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public void reload() {
