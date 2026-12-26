@@ -41,7 +41,8 @@ public class TabCompletePacketListener implements PacketListener {
         try {
             WrapperPlayClientTabComplete request = new WrapperPlayClientTabComplete(event);
             String text = request.getText();
-            cancel = TabCompletePolicy.shouldCancel(text, isCommandRequest(request, text),
+            cancel = TabCompletePolicy.shouldCancel(text,
+                    TabCompletePolicy.isCommandRequest(request.isAssumeCommand(), text),
                     definitions.getAllowedDuringAuthAliases());
         } catch (RuntimeException e) {
             // a request that cannot be read is dropped: it must not reach the backend unjudged
@@ -49,16 +50,5 @@ public class TabCompletePacketListener implements PacketListener {
         }
 
         if (cancel) event.setCancelled(true);
-    }
-
-    /**
-     * Clients up to 1.12 say themselves whether the text is a command. From 1.13 on the flag is gone and a command is
-     * sent without its leading slash, so its request cannot be told apart from chat: it is judged as a command, and
-     * only the allow-list lets it through.
-     */
-    @SuppressWarnings("deprecation")
-    private static boolean isCommandRequest(WrapperPlayClientTabComplete request, String text) {
-        if (request.getTransactionId().isPresent() || request.isAssumeCommand()) return true;
-        return text != null && text.startsWith("/");
     }
 }
