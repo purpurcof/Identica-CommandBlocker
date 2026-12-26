@@ -26,17 +26,29 @@ public class BungeeCordCommandBlockerPlugin extends Plugin {
 
     @Override
     public void onEnable() {
-        ErrorTracker tracker = ErrorTracker.contextAware();
-        context = FastStatsBungee.builder(this)
-                .metrics(Metrics.Factory::create)
-                .errorTrackerService(tracker)
-                .build();
-        errorTracker = tracker;
-        context.ready();
-
         // a plugin reload enables this plugin again, in the same JVM
         stopped = false;
         IdenticaAPI.whenReady(this::enable);
+
+        startMetrics();
+    }
+
+    /**
+     * Telemetry is optional: a failure to start it must not leave the blocker unregistered.
+     */
+    private void startMetrics() {
+        try {
+            ErrorTracker tracker = ErrorTracker.contextAware();
+            FastStatsContext started = FastStatsBungee.builder(this)
+                    .metrics(Metrics.Factory::create)
+                    .errorTrackerService(tracker)
+                    .build();
+            context = started;
+            errorTracker = tracker;
+            started.ready();
+        } catch (LinkageError | RuntimeException e) {
+            getLogger().log(Level.WARNING, "Could not start FastStats; metrics and error tracking are disabled", e);
+        }
     }
 
     private void enable(IdenticaAPI identica) {
